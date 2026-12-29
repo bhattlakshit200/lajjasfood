@@ -7,19 +7,23 @@ export const SITE_CONFIG = {
   contact: {
     phone: "+91 9023863715",
     whatsapp: "+91 9023863715",
-    email: "care@lajjasfoods.com",
+    email: "kuldeeppadariya123@gmail.com",
     address: {
-      street: "Plot 14, Heritage Food Estate, Near Old Padra Road",
+      street: "C-5/75, GIDC Colony, Meera Nagar, Manjalpur",
       city: "Vadodara",
       state: "Gujarat",
       country: "India",
-      pincode: "390020",
+      pincode: "390011",
     },
-    openingHours: "Mon-Sun 08:00 AM - 08:30 PM",
+    openingHours: "Open 24 Hours",
+    googleMapsUrl: "https://maps.app.goo.gl/znjki7FHVTQ6mLrA9",
+    googleMapsEmbedUrl:
+      "https://maps.google.com/maps?q=C-5%2F75%2C%20GIDC%20Colony%2C%20Meera%20Nagar%2C%20Manjalpur%2C%20Vadodara%2C%20Gujarat%20390011&t=&z=15&ie=UTF8&iwloc=&output=embed",
   },
   social: {
-    instagram: "https://instagram.com/lajjasfoods",
-    facebook: "https://facebook.com/lajjasfoods",
+    instagram: "https://www.instagram.com/lajjasfoods/",
+    facebook: "https://www.facebook.com/profile.php?id=61592001431408",
+    email: "mailto:kuldeeppadariya123@gmail.com",
     youtube: "https://youtube.com/@lajjasfoods",
   },
   currency: {

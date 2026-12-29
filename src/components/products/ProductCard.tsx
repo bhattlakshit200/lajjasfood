@@ -3,7 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Star, ShoppingBag, Check, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
+import { Star, ShoppingBag, Check } from "lucide-react";
 import { Product } from "@/types/product";
 import { formatPrice, calculateDiscount } from "@/lib/utils";
 import { useCartStore } from "@/store/cartStore";
@@ -14,30 +16,61 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, priority = false }: ProductCardProps) {
+  const router = useRouter();
+  const { isLoaded, isSignedIn } = useAuth();
   const [selectedPackIndex, setSelectedPackIndex] = useState(0);
+  const [addedFeedback, setAddedFeedback] = useState(false);
   const addItem = useCartStore((state) => state.addItem);
 
-  const selectedPack = product.packOptions[selectedPackIndex] || product.packOptions[0];
-  const primaryImage = product.images.find((img) => img.isPrimary) || product.images[0];
+  const selectedPack =
+    product.packOptions?.[selectedPackIndex] ||
+    product.packOptions?.[0] || {
+      size: "Standard Pack",
+      weightGrams: 250,
+      price: product.price || 150,
+      compareAtPrice: product.compareAtPrice,
+      sku: product.sku || product.slug,
+      inStock: product.inStock !== false,
+    };
+  const primaryImage =
+    product.images?.find((img) => img.isPrimary) ||
+    product.images?.[0] || {
+      url: "https://upload.wikimedia.org/wikipedia/commons/b/bc/Thepla_2.jpg",
+      alt: product.name,
+    };
   const discountPercent = calculateDiscount(selectedPack.price, selectedPack.compareAtPrice);
 
   const productUrl = `/${product.categorySlug}/${product.slug}/`;
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
-    void fetch("/api/auth/session")
-      .then((response) => response.json())
-      .then((session) => {
-        if (!session.user) {
-          window.location.href = `/login/?returnTo=${encodeURIComponent(productUrl)}`;
-          return;
+    e.stopPropagation();
+
+    let signedIn = Boolean(isSignedIn);
+    if (!isLoaded) {
+      try {
+        const res = await fetch("/api/auth/session");
+        if (res.ok) {
+          const data = await res.json();
+          signedIn = Boolean(data?.user);
         }
-        addItem(product, selectedPack, 1);
-      });
+      } catch {
+        signedIn = false;
+      }
+    }
+
+    if (!signedIn) {
+      router.push(`/sign-in/?redirect_url=${encodeURIComponent(productUrl)}`);
+      return;
+    }
+
+    addItem(product, selectedPack, 1);
+    setAddedFeedback(true);
+    setTimeout(() => setAddedFeedback(false), 1500);
   };
 
   return (
-    <div className="group flex flex-col overflow-hidden rounded-[18px] border border-[#e6e0d5] bg-[#fffdf9] shadow-sm transition-all duration-200 hover:border-[#dfe6df] hover:bg-[#f7f2ea] hover:shadow-md">
+    <div className="group flex flex-col overflow-hidden rounded-[18px] border border-[#0c6d0c] bg-[#fffdf9] shadow-sm transition-all duration-200 hover:border-[#9e8412] hover:bg-[#f7f2ea] hover:shadow-md">
       <Link href={productUrl} className="relative block aspect-[4/3] overflow-hidden bg-[#f1eee8]">
         <Image
           src={primaryImage.url}
@@ -87,12 +120,23 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
           </div>
 
           <button
+            type="button"
             onClick={handleAddToCart}
-            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#d8d0c5] bg-[#f7f4f0] px-3 py-2 text-[11px] font-bold text-[#1f5a3d] transition-all duration-200 hover:bg-[#edf5ee] hover:border-[#bfd2c6]"
+            disabled={product.inStock === false}
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#d8d0c5] bg-[#f7f4f0] px-3 py-2 text-[11px] font-bold text-[#1f5a3d] transition-all duration-200 hover:bg-[#edf5ee] hover:border-[#bfd2c6] disabled:opacity-50 disabled:cursor-not-allowed"
             aria-label={`Add ${product.name} to cart`}
           >
-            <ShoppingBag className="h-3.5 w-3.5" />
-            <span>Add to Cart</span>
+            {addedFeedback ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-700" />
+                <span>Added</span>
+              </>
+            ) : (
+              <>
+                <ShoppingBag className="h-3.5 w-3.5" />
+                <span>{product.inStock === false ? "Out of Stock" : "Add to Cart"}</span>
+              </>
+            )}
           </button>
         </div>
       </div>

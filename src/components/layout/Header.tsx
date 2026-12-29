@@ -3,6 +3,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { Show, UserButton } from "@clerk/nextjs";
 import { 
   ShoppingBag, 
   Menu, 
@@ -11,12 +13,15 @@ import {
   Phone, 
   User, 
   Sparkles,
-  MapPin
+  MapPin,
+  Package,
+  ShieldCheck
 } from "lucide-react";
 import { NAV_LINKS, SITE_CONFIG } from "@/lib/constants";
 import { MegaMenu } from "./MegaMenu";
 import { MobileMenu } from "./MobileMenu";
 import { LoginModal } from "@/components/auth/LoginModal";
+import { SocialLinks } from "@/components/ui/SocialLinks";
 import { useCartStore } from "@/store/cartStore";
 
 export function Header() {
@@ -107,13 +112,14 @@ export function Header() {
             </span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
             <Link
               href="/combo-packs/travel-combo/"
               className="text-[#f2d69d] hover:text-white flex items-center gap-1 transition-colors"
             >
               <Sparkles className="w-3 h-3 text-[#f7d68d]" />
-              <span>International Travel Packs</span>
+              <span className="hidden xs:inline">International Travel Packs</span>
+              <span className="xs:hidden">Travel Packs</span>
             </Link>
             <a
               href={`tel:${SITE_CONFIG.contact.phone}`}
@@ -122,6 +128,9 @@ export function Header() {
               <Phone className="w-3 h-3" />
               <span>{SITE_CONFIG.contact.phone}</span>
             </a>
+            <div className="border-l border-white/20 pl-3">
+              <SocialLinks variant="header" />
+            </div>
           </div>
         </div>
       </div>
@@ -286,6 +295,50 @@ export function Header() {
               >
                 <User className="w-5 h-5" />
               </button>
+              {/* My Account - Unified Single Account Menu */}
+              <Show when="signed-out">
+                <Link
+                  href="/sign-in/"
+                  className="p-2 text-stone-700 hover:text-terracotta-800 rounded-full hover:bg-stone-100 transition-colors"
+                  aria-label="Sign in"
+                >
+                  <User className="w-5 h-5" />
+                </Link>
+              </Show>
+              <Show when="signed-in">
+                <div className="flex items-center">
+                  <UserButton
+                    appearance={{
+                      elements: {
+                        avatarBox: "w-9 h-9 border border-stone-200 hover:border-terracotta-500 transition-colors shadow-2xs",
+                      },
+                    }}
+                  >
+                    <UserButton.MenuItems>
+                      <UserButton.Link
+                        label="My Account & Orders"
+                        href="/my-account/"
+                        labelIcon={<User className="w-4 h-4" />}
+                      />
+                      <UserButton.Link
+                        label="Order Tracking"
+                        href="/my-account/orders/"
+                        labelIcon={<Package className="w-4 h-4" />}
+                      />
+                      <UserButton.Link
+                        label="Delivery Addresses"
+                        href="/my-account/addresses/"
+                        labelIcon={<MapPin className="w-4 h-4" />}
+                      />
+                      <UserButton.Link
+                        label="Admin Panel"
+                        href="/admin/"
+                        labelIcon={<ShieldCheck className="w-4 h-4 text-[#1f5a3d]" />}
+                      />
+                    </UserButton.MenuItems>
+                  </UserButton>
+                </div>
+              </Show>
 
               {/* Cart Drawer Trigger Button */}
               <button

@@ -3,8 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   trailingSlash: true,
+  compress: true,
+  poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2592000, // 30 days image cache
     remotePatterns: [
       {
         protocol: "https",
@@ -22,7 +25,14 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "res.cloudinary.com",
       },
+      {
+        protocol: "https",
+        hostname: "lh3.googleusercontent.com",
+      },
     ],
+  },
+  experimental: {
+    optimizePackageImports: ["lucide-react", "clsx", "tailwind-merge"],
   },
   async headers() {
     return [

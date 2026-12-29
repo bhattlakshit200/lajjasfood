@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { 
   CheckCircle2, 
   ShieldCheck, 
@@ -11,11 +12,11 @@ import {
   CreditCard, 
   QrCode, 
   Banknote, 
-  ArrowRight, 
   ShoppingBag,
   MessageCircle
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { LajjasLoader } from "@/components/ui/LajjasLoader";
 import { useCartStore } from "@/store/cartStore";
 import { formatPrice } from "@/lib/utils";
 import { Order } from "@/types/order";
@@ -23,6 +24,8 @@ import { SITE_CONFIG } from "@/lib/constants";
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const { isLoaded, isSignedIn } = useAuth();
+  const { user } = useUser();
   const { items, clearCart, coupon, getTotals } = useCartStore();
   const totals = getTotals();
 
@@ -35,21 +38,39 @@ export default function CheckoutPage() {
     landmark: "",
     city: "Vadodara",
     state: "Gujarat",
-    pincode: "390020",
+    pincode: "390011",
   });
 
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "upi" | "card">("upi");
   const [isProcessing, setIsProcessing] = useState(false);
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
+  const [lastWhatsappUrl, setLastWhatsappUrl] = useState<string>("");
   const checkoutFormRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    fetch("/api/auth/session")
-      .then((response) => response.json())
-      .then((session) => {
-        if (!session.user) router.replace(`/login/?returnTo=${encodeURIComponent("/checkout/")}`);
-      });
-  }, [router]);
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      router.replace(`/sign-in/?redirect_url=${encodeURIComponent("/checkout/")}`);
+      return;
+    }
+    if (user) {
+      const fullName = user.fullName || [user.firstName, user.lastName].filter(Boolean).join(" ");
+      const email = user.primaryEmailAddress?.emailAddress || "";
+      setFormData((prev) => ({
+        ...prev,
+        fullName: prev.fullName || fullName,
+        email: prev.email || email,
+      }));
+    }
+  }, [isLoaded, isSignedIn, user, router]);
+
+  if (!isLoaded || !isSignedIn) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center bg-warm-50/40">
+        <LajjasLoader size="sm" message="Verifying your account before checkout..." />
+      </div>
+    );
+  }
 
   if (items.length === 0 && !completedOrder) {
     return (
@@ -69,44 +90,13 @@ export default function CheckoutPage() {
     );
   }
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
+  const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsProcessing(true);
-
-    setTimeout(() => {
-      const orderNum = `LJ-${Math.floor(100000 + Math.random() * 900000)}`;
-      const newOrder: Order = {
-        id: `ord-${Date.now()}`,
-        orderNumber: orderNum,
-        items: [...items],
-        shippingAddress: { ...formData },
-        paymentMethod,
-        paymentStatus: "pending",
-        subtotal: totals.subtotal,
-        discount: totals.discount,
-        shippingFee: totals.shipping,
-        total: totals.total,
-        couponCode: coupon?.code,
-        status: "confirmed",
-        trackingNumber: `TRK-GUJ-${Math.floor(10000 + Math.random() * 90000)}`,
-        carrier: "Gujarat Express Logistics",
-        estimatedDelivery: "Within 24 to 48 Hours",
-        createdAt: new Date().toISOString(),
-      };
-
-      // Save order in localStorage for My Account lookup
-      const existingOrders = JSON.parse(localStorage.getItem("lajjas_foods_orders") || "[]");
-      localStorage.setItem("lajjas_foods_orders", JSON.stringify([newOrder, ...existingOrders]));
-
-      clearCart();
-      setCompletedOrder(newOrder);
-      setIsProcessing(false);
-    }, 1200);
-  };
-
-  const handleWhatsAppOrder = () => {
     if (!checkoutFormRef.current?.reportValidity()) return;
 
+    setIsProcessing(true);
+
+    const orderNum = `LJ-${Math.floor(100000 + Math.random() * 900000)}`;
     const phoneNumber = SITE_CONFIG.contact.whatsapp.replace(/\D/g, "");
     const itemLines = items
       .map(
@@ -127,21 +117,85 @@ export default function CheckoutPage() {
       .filter(Boolean)
       .join(", ");
     const message = [
-      "Hello Lajja's Foods, I would like to place an order on WhatsApp.",
+      `Hello Lajja's Foods, I would like to place an order (Ref: #${orderNum}).`,
       "",
       "Items:",
       itemLines,
       "",
       `Subtotal: ${formatPrice(totals.subtotal)}`,
-      `Discount: ${formatPrice(totals.discount)}`,
+      ...(totals.discount > 0 ? [`Discount: -${formatPrice(totals.discount)}`] : []),
       `Delivery: ${totals.shipping === 0 ? "FREE" : formatPrice(totals.shipping)}`,
       `Grand Total: ${formatPrice(totals.total)}`,
       "",
       `Delivery address: ${address}`,
-      `Preferred payment: ${paymentMethod.toUpperCase()} (payment confirmation pending)`,
+      `Email: ${formData.email}`,
+      `Preferred payment: ${paymentMethod.toUpperCase()}`,
     ].join("\n");
 
-    window.open(`https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+    const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
+    setLastWhatsappUrl(whatsappUrl);
+
+    // Open WhatsApp synchronously within the user click gesture so popup blockers don't block it
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+
+    let createdOrder: Order | null = null;
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items,
+          shippingAddress: formData,
+          paymentMethod,
+          subtotal: totals.subtotal,
+          discount: totals.discount,
+          shippingFee: totals.shipping,
+          total: totals.total,
+          couponCode: coupon?.code,
+        }),
+      });
+      if (res.status === 401) {
+        setIsProcessing(false);
+        router.replace(`/sign-in/?redirect_url=${encodeURIComponent("/checkout/")}`);
+        return;
+      }
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) createdOrder = json.data as Order;
+      }
+    } catch {
+      // Fall back to local order creation
+    }
+
+    const newOrder: Order = createdOrder || {
+      id: `ord-${Date.now()}`,
+      orderNumber: orderNum,
+      items: [...items],
+      shippingAddress: { ...formData },
+      paymentMethod,
+      paymentStatus: "pending",
+      subtotal: totals.subtotal,
+      discount: totals.discount,
+      shippingFee: totals.shipping,
+      total: totals.total,
+      couponCode: coupon?.code,
+      status: "confirmed",
+      trackingNumber: `TRK-GUJ-${Math.floor(10000 + Math.random() * 90000)}`,
+      carrier: "Gujarat Express Logistics",
+      estimatedDelivery: "Within 24 to 48 Hours",
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      const existingOrders = JSON.parse(localStorage.getItem("lajjas_foods_orders") || "[]");
+      localStorage.setItem("lajjas_foods_orders", JSON.stringify([newOrder, ...existingOrders]));
+    } catch {
+      // Ignore storage quota errors
+    }
+
+    clearCart();
+    setCompletedOrder(newOrder);
+    setIsProcessing(false);
   };
 
   // Order Success Screen
@@ -186,6 +240,17 @@ export default function CheckoutPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              {lastWhatsappUrl && (
+                <a
+                  href={lastWhatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full sm:w-auto px-6 py-3 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold rounded-xl shadow-xs inline-flex items-center justify-center gap-2"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Open WhatsApp Order</span>
+                </a>
+              )}
               <Link
                 href="/my-account/orders/"
                 className="w-full sm:w-auto px-6 py-3 bg-terracotta-700 hover:bg-terracotta-800 text-white text-xs font-bold rounded-xl shadow-xs"
@@ -453,31 +518,21 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* Submit CTA */}
+              {/* Single WhatsApp Order Submit CTA */}
               <button
                 type="submit"
                 disabled={isProcessing}
-                className="w-full py-4 bg-terracotta-700 hover:bg-terracotta-800 disabled:opacity-50 active:scale-95 text-white font-bold text-sm rounded-xl shadow-card transition-all flex items-center justify-center gap-2"
+                className="w-full py-4 bg-[#1f5a3d] hover:bg-[#174b36] disabled:opacity-50 active:scale-95 text-white font-bold text-sm rounded-xl shadow-card transition-all flex items-center justify-center gap-2"
               >
-                {isProcessing ? (
-                  <span>Securing Your Fresh Batch...</span>
-                ) : (
-                  <>
-                    <span>Confirm Order ({formatPrice(totals.total)})</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleWhatsAppOrder}
-                className="w-full py-3.5 border border-[#2d7b4d] bg-[#edf5ee] hover:bg-[#f6f0e5] text-[#1f5a3d] font-bold text-sm rounded-xl transition-all flex items-center justify-center gap-2"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>Place Order on WhatsApp</span>
+                <MessageCircle className="w-4 h-4 text-[#25D366]" />
+                <span>
+                  {isProcessing
+                    ? "Opening WhatsApp..."
+                    : `Place Order on WhatsApp (${formatPrice(totals.total)})`}
+                </span>
               </button>
               <p className="text-center text-[11px] text-stone-500">
-                Your cart, delivery address, and total will open in WhatsApp for confirmation.
+                Your order items, delivery address, and total will open directly in WhatsApp for confirmation.
               </p>
             </div>
           </div>

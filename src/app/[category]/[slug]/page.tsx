@@ -24,7 +24,7 @@ import { generateProductSchema, generateFAQSchema } from "@/lib/schema";
 import { getCatalogProducts } from "@/lib/product-catalog";
 import { ProductDetailsClient } from "./ProductDetailsClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 interface ProductPageProps {
   params: Promise<{
@@ -51,13 +51,13 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     return constructMetadata({ title: "Product Not Found", noIndex: true });
   }
 
-  const primaryImage = product.images.find((i) => i.isPrimary) || product.images[0];
+  const primaryImage = product.images?.find((i) => i.isPrimary) || product.images?.[0];
 
   return constructMetadata({
     title: product.seo.title,
     description: product.seo.description,
     canonicalUrl: product.seo.canonicalUrl,
-    image: primaryImage.url,
+    ...(primaryImage?.url ? { image: primaryImage.url } : {}),
   });
 }
 

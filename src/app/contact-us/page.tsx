@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Phone, Mail, MapPin, Clock, MessageSquare, Send, CheckCircle2 } from "lucide-react";
+import { Phone, Mail, MapPin, Clock, MessageSquare, ExternalLink } from "lucide-react";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { SITE_CONFIG } from "@/lib/constants";
+import { SocialLinks } from "@/components/ui/SocialLinks";
 
 export default function ContactUsPage() {
   const [formData, setFormData] = useState({
@@ -14,11 +15,26 @@ export default function ContactUsPage() {
     subject: "General Inquiry",
     message: "",
   });
-  const [isSubmitted, setIsSubmitted] = useState(false);
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setIsSubmitted(true);
+    const phoneNumber = SITE_CONFIG.contact.whatsapp.replace(/\D/g, "");
+    const message = [
+      "Hi Lajja's Foods, I have an inquiry.",
+      `Name: ${formData.name}`,
+      `Phone: ${formData.phone}`,
+      `Email: ${formData.email || "Not provided"}`,
+      `City: ${formData.city}`,
+      `Subject: ${formData.subject}`,
+      "",
+      "Message:",
+      formData.message,
+    ].join("\n");
+
+    window.open(
+      `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   };
 
   return (
@@ -31,10 +47,10 @@ export default function ContactUsPage() {
           <span className="text-xs font-bold uppercase tracking-widest text-terracotta-700 bg-terracotta-100 px-3 py-1 rounded-full">
             Vadodara Kitchen & Customer Care
           </span>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-serif text-stone-900">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-serif text-terracotta-600">
             Get in Touch with Lajja’s Foods
           </h1>
-          <p className="text-stone-600 text-sm sm:text-base leading-relaxed">
+          <p className="text-terracotta-800 text-sm sm:text-base leading-relaxed">
             Have questions about customized thepla travel packs, corporate hampers, wedding favors, or local Gujarat delivery schedules? We are here to help.
           </p>
         </div>
@@ -43,7 +59,7 @@ export default function ContactUsPage() {
           {/* Contact Information Column */}
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-xs space-y-6">
-              <h2 className="text-xl font-bold font-serif text-stone-900">
+              <h2 className="text-xl font-bold font-serif text-terracotta-600">
                 Central Kitchen & Office
               </h2>
 
@@ -53,10 +69,15 @@ export default function ContactUsPage() {
                     <MapPin className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="block font-bold text-stone-900">Kitchen Address:</span>
-                    <p className="text-stone-600 mt-0.5">
-                      {SITE_CONFIG.contact.address.street}, {SITE_CONFIG.contact.address.city}, {SITE_CONFIG.contact.address.state} - {SITE_CONFIG.contact.address.pincode}
-                    </p>
+                    <span className="block font-bold text-stone-800">Google Address Link:</span>
+                    <a
+                      href={SITE_CONFIG.contact.googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-terracotta-700 font-semibold hover:underline block mt-0.5 break-all"
+                    >
+                      {SITE_CONFIG.contact.googleMapsUrl}
+                    </a>
                   </div>
                 </div>
 
@@ -65,7 +86,7 @@ export default function ContactUsPage() {
                     <Phone className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="block font-bold text-stone-900">Phone & WhatsApp:</span>
+                    <span className="block font-bold text-stone-800">Phone & WhatsApp:</span>
                     <a
                       href={`tel:${SITE_CONFIG.contact.phone}`}
                       className="text-terracotta-700 font-semibold hover:underline block mt-0.5"
@@ -80,7 +101,7 @@ export default function ContactUsPage() {
                     <Mail className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="block font-bold text-stone-900">Email Support:</span>
+                    <span className="block font-bold text-stone-800">Email Support:</span>
                     <a
                       href={`mailto:${SITE_CONFIG.contact.email}`}
                       className="text-terracotta-700 font-semibold hover:underline block mt-0.5"
@@ -95,10 +116,48 @@ export default function ContactUsPage() {
                     <Clock className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="block font-bold text-stone-900">Operating Hours:</span>
-                    <p className="text-stone-600 mt-0.5">{SITE_CONFIG.contact.openingHours}</p>
+                    <span className="block font-bold text-stone-800">Operating Hours:</span>
+                    <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      {SITE_CONFIG.contact.openingHours}
+                    </p>
                   </div>
                 </div>
+              </div>
+
+              <div className="pt-4 border-t border-stone-100 flex items-center justify-between gap-4">
+                <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
+                  Follow &amp; Connect
+                </span>
+                <SocialLinks variant="footer" />
+              </div>
+            </div>
+
+            {/* Embedded Map Card */}
+            <div className="bg-white rounded-3xl p-4 sm:p-5 border border-stone-200 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold font-serif text-[#1f5a3d]">
+                  Give Us a Visit!
+                </h3>
+                <a
+                  href={SITE_CONFIG.contact.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#1f5a3d] hover:underline"
+                >
+                  <span>Directions</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+              <div className="relative w-full h-52 rounded-2xl overflow-hidden border border-stone-200 bg-stone-100">
+                <iframe
+                  title="Lajja's Foods Manjalpur Vadodara Map"
+                  src={SITE_CONFIG.contact.googleMapsEmbedUrl}
+                  className="w-full h-full border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allowFullScreen
+                />
               </div>
             </div>
 
@@ -117,26 +176,15 @@ export default function ContactUsPage() {
           <div className="lg:col-span-7">
             <div className="bg-white rounded-3xl p-6 sm:p-10 border border-stone-200 shadow-xs space-y-6">
               <div>
-                <h2 className="text-2xl font-bold font-serif text-stone-900">
+                <h2 className="text-2xl font-bold font-serif text-terracotta-600">
                   Send Us a Message
                 </h2>
-                <p className="text-xs sm:text-sm text-stone-500 mt-1">
-                  Fill in the details below and our kitchen team will reach out within 2 hours.
+                <p className="text-xs sm:text-sm text-kesari-700 mt-1">
+                  Fill in the details below to continue to WhatsApp and send your inquiry directly to our team.
                 </p>
               </div>
 
-              {isSubmitted ? (
-                <div className="bg-herbal-50 border border-herbal-200 p-6 rounded-2xl text-center space-y-3">
-                  <CheckCircle2 className="w-12 h-12 text-herbal-600 mx-auto" />
-                  <h3 className="text-lg font-bold font-serif text-herbal-900">
-                    Message Received with Thanks!
-                  </h3>
-                  <p className="text-xs sm:text-sm text-stone-600 max-w-sm mx-auto">
-                    We have received your message regarding <strong>{formData.subject}</strong>. Our Vadodara kitchen coordinator will get back to you shortly at {formData.phone || formData.email}.
-                  </p>
-                </div>
-              ) : (
-                <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold uppercase text-stone-700 mb-1">
@@ -235,11 +283,10 @@ export default function ContactUsPage() {
                     type="submit"
                     className="w-full py-3.5 bg-terracotta-700 hover:bg-terracotta-800 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition-all flex items-center justify-center gap-2"
                   >
-                    <Send className="w-4 h-4" />
-                    <span>Submit Inquiry</span>
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Continue to WhatsApp</span>
                   </button>
-                </form>
-              )}
+              </form>
             </div>
           </div>
         </div>
